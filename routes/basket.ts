@@ -16,10 +16,15 @@ export function retrieveBasket () {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = req.params.id
-      const basket = await BasketModel.findOne({ where: { id }, include: [{ model: ProductModel, paranoid: false, as: 'Products' }] })
+      const user = security.authenticatedUsers.from(req)
+      // Scope the basket to its owner. A foreign id resolves to no row and is
+      // returned as an empty success, so the existing not-found semantics are kept
+      // while the data itself never leaves the owner's scope.
+      const basket = user?.data?.id
+        ? await BasketModel.findOne({ where: { id, UserId: user.data.id }, include: [{ model: ProductModel, paranoid: false, as: 'Products' }] })
+        : null
       /* jshint eqeqeq:false */
       challengeUtils.solveIf(challenges.basketAccessChallenge, () => {
-        const user = security.authenticatedUsers.from(req)
         const isValidId = id && id !== 'undefined' && id !== 'null' && id !== 'NaN'
         return user && isValidId && user.bid && user?.bid != parseInt(id, 10) // eslint-disable-line eqeqeq
       })
